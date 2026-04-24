@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Thoát Nạn Phú Hòa - Mobile Optimized</title>
+    <title>Thoát Nạn Phú Hòa - Đa Nền Tảng</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
         body { font-family: 'Segoe UI', Arial, sans-serif; text-align: center; background: #f0f4f8; margin: 0; overflow-x: hidden; touch-action: none; }
@@ -15,7 +15,7 @@
         .map-layers img { width: 100%; height: auto; display: none; pointer-events: none; }
         .map-layers img.active { display: block; }
         
-        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; touch-action: none; }
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; touch-action: none; cursor: crosshair; }
         
         .controls { margin: 5px; display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; }
         button { padding: 8px 10px; cursor: pointer; border-radius: 10px; border: 1px solid #003366; font-weight: bold; background: white; font-size: 0.75em; }
@@ -65,14 +65,16 @@
 <div id="photo-overlay">
     <p>📱 NHẤN GIỮ VÀO ẢNH ĐỂ LƯU</p>
     <img id="result-photo" src="">
-    <button onclick="closeOverlay()" style="margin-top:20px; padding:10px 20px; border-radius:20px; border:none; font-weight:bold;">QUAY LẠI</button>
+    <button onclick="closeOverlay()" style="margin-top:20px; padding:10px 20px; border-radius:20px; border:none; font-weight:bold; cursor:pointer;">QUAY LẠI</button>
 </div>
 
 <script>
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
     const container = document.getElementById('capture-area');
-    let isCorrect = false; // Biến ghi nhận nếu học sinh đã chạm vùng đúng
+    let isCorrect = false; 
+    let isDrawing = false;
+    let currentLevel = 'GTHONG';
 
     function resize() {
         const activeImg = document.querySelector('.map-layers img.active');
@@ -80,8 +82,10 @@
         canvas.height = activeImg.offsetHeight;
     }
     window.onload = () => setTimeout(resize, 500);
+    window.onresize = resize;
 
     function setLayer(id, btn) {
+        currentLevel = id;
         const temp = ctx.getImageData(0, 0, canvas.width, canvas.height);
         document.querySelectorAll('.map-layers img').forEach(img => img.classList.remove('active'));
         document.getElementById('img-' + id).classList.add('active');
@@ -102,14 +106,12 @@
         };
     }
 
-    // Cơ chế KIỂM TRA VÙNG (Phát hiện khi vẽ xuyên qua mục tiêu)
     function checkSafeZone(x, y) {
         const pX = x / canvas.width;
         const pY = y / canvas.height;
-
-        const inTranSuyen = (pX > 0.36 && pX < 0.44 && pY > 0.36 && pY < 0.48);
-        const inBVPhoHoa = (pX > 0.45 && pX < 0.55 && pY > 0.22 && pY < 0.38);
-        const inDenTho = (pX > 0.62 && pX < 0.82 && pY > 0.38 && pY < 0.62);
+        const inTranSuyen = (pX > 0.36 && pX < 0.44 && pY > 0.36 && pY < 0.52);
+        const inBVPhoHoa = (pX > 0.44 && pX < 0.56 && pY > 0.22 && pY < 0.38);
+        const inDenTho = (pX > 0.62 && pX < 0.85 && pY > 0.38 && pY < 0.65);
 
         if (currentLevel === 'CAP1' || currentLevel === 'GTHONG') {
             if (inTranSuyen || inBVPhoHoa || inDenTho) isCorrect = true;
@@ -118,31 +120,48 @@
         }
     }
 
-    canvas.addEventListener('touchstart', (e) => {
+    // Xử lý sự kiện CHUNG cho cả Chuột và Cảm ứng
+    function startDrawing(e) {
+        isDrawing = true;
         ctx.beginPath();
         const pos = getPos(e);
         ctx.moveTo(pos.x, pos.y);
-    });
+    }
 
-    canvas.addEventListener('touchmove', (e) => {
+    function draw(e) {
+        if (!isDrawing) return;
         const pos = getPos(e);
-        ctx.lineWidth = 3; // Nét vẽ mảnh hơn cho di động
+        ctx.lineWidth = 3;
         ctx.strokeStyle = '#ff0000';
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.lineTo(pos.x, pos.y);
         ctx.stroke();
-        checkSafeZone(pos.x, pos.y); // Kiểm tra ngay khi đang vẽ
-        e.preventDefault();
-    });
+        checkSafeZone(pos.x, pos.y);
+        if(e.cancelable) e.preventDefault();
+    }
+
+    function stopDrawing() {
+        isDrawing = false;
+    }
+
+    // Sự kiện Chuột (Máy tính)
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('mousemove', draw);
+    window.addEventListener('mouseup', stopDrawing);
+
+    // Sự kiện Cảm ứng (Điện thoại)
+    canvas.addEventListener('touchstart', (e) => { startDrawing(e); e.preventDefault(); }, {passive: false});
+    canvas.addEventListener('touchmove', (e) => { draw(e); e.preventDefault(); }, {passive: false});
+    canvas.addEventListener('touchend', stopDrawing);
 
     function checkResult() {
         const msg = document.getElementById('result-msg');
         if (isCorrect) {
-            msg.innerHTML = "✅ CHÍNH XÁC! Em đã tìm được vùng an toàn.";
+            msg.innerHTML = "✅ CHÍNH XÁC! Chúc mừng em đã tìm được vùng an toàn.";
             msg.className = "success";
         } else {
-            msg.innerHTML = "❌ CHƯA ĐÚNG! Em cần vẽ đường đi chạm vào khu vực an toàn.";
+            msg.innerHTML = "❌ CHƯA ĐÚNG! Hãy vẽ lại cho chính xác nhé! Cố lên.";
             msg.className = "fail";
         }
         msg.style.display = "block";
